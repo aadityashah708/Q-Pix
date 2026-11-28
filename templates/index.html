@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Q-Pix</title>
+<style>
+  :root {
+    --bg: #0f1115;
+    --panel: #171a21;
+    --panel2: #1e222b;
+    --border: #2a2f3a;
+    --text: #e6e9ef;
+    --muted: #8b93a3;
+    --accent: #6c8cff;
+    --accent2: #4fd1c5;
+    --chip: #232834;
+    --user: #2c3cff;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+  header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 18px;
+    border-bottom: 1px solid var(--border);
+    background: var(--panel);
+  }
+  header .logo {
+    width: 30px; height: 30px; border-radius: 8px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    display: grid; place-items: center;
+    font-weight: 700; color: #fff; font-size: 14px;
+  }
+  header h1 { font-size: 16px; font-weight: 600; }
+  header .sub { font-size: 12px; color: var(--muted); }
+  select {
+    margin-left: auto;
+    background: var(--panel2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 6px 10px;
+    font-size: 13px;
+  }
+  #status {
+    font-size: 12px; color: var(--muted);
+    display: flex; align-items: center; gap: 6px;
+  }
+  #status .dot { width: 8px; height: 8px; border-radius: 50%; background: #4fd17f; }
+  #status.busy .dot { background: #f5c542; animation: pulse 1s infinite; }
+  #status .labels { letter-spacing: 0.3px; }
+  @keyframes pulse { 50% { opacity: 0.3; } }
+
+  #messages {
+    flex: 1;
+    overflow-y: auto;
+    padding: 20px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .msg { max-width: 820px; width: fit-content; animation: fadein .2s ease; }
+  .msg.user { align-self: flex-end; }
+  .msg .bubble {
+    padding: 10px 14px;
+    border-radius: 14px;
+    line-height: 1.55;
+    font-size: 14.5px;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .msg.user .bubble { background: var(--user); color: #fff; border-bottom-right-radius: 4px; }
+  .msg.assistant .bubble { background: var(--panel2); border: 1px solid var(--border); border-bottom-left-radius: 4px; }
+  .msg code {
+    background: var(--bg); padding: 1px 5px; border-radius: 5px;
+    font-family: Consolas, monospace; font-size: 13px;
+  }
+  .msg pre { background: var(--bg); padding: 10px; border-radius: 10px; overflow-x: auto; margin-top: 8px; }
+  .msg pre code { background: none; padding: 0; }
+  .tool {
+    align-self: flex-start;
+    max-width: 82%;
+    display: flex; align-items: center; gap: 8px;
+    background: var(--chip);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 6px 10px;
+    font-size: 12.5px;
+    color: var(--muted);
+    font-family: Consolas, monospace;
+  }
+  .tool .icon { color: var(--accent2); }
+  .tool .args { color: var(--text); opacity: .85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .typing {
+    align-self: flex-start;
+    display: flex; gap: 5px; align-items: center;
+    padding: 12px 16px;
+    background: var(--panel2);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+  }
+  .typing i { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); animation: blink 1.2s infinite; }
+  .typing i:nth-child(2) { animation-delay: .2s; }
+  .typing i:nth-child(3) { animation-delay: .4s; }
+  @keyframes blink { 50% { opacity: .15; } }
+  @keyframes fadein { from { opacity: 0; transform: translateY(4px); } }
+
+  footer { padding: 12px 18px 16px; border-top: 1px solid var(--border); background: var(--panel); }
+  .inputrow {
+    display: flex; gap: 10px; max-width: 1000px; margin: 0 auto;
+    background: var(--panel2); border: 1px solid var(--border);
+    border-radius: 14px; padding: 8px 8px 8px 14px;
+  }
+  .inputrow:focus-within { border-color: var(--accent); }
+  textarea {
+    flex: 1; resize: none; background: none; border: none; outline: none;
+    color: var(--text); font: inherit; font-size: 14.5px; line-height: 1.4;
+    padding: 6px 0; max-height: 150px;
+  }
+  #send {
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    border: none; border-radius: 10px; color: #fff; font-weight: 600;
+    padding: 0 18px; cursor: pointer; font-size: 14px;
+  }
+  #send:disabled { opacity: .5; cursor: default; }
+  .hint { text-align: center; font-size: 11.5px; color: var(--muted); margin-top: 8px; }
+</style>
+</head>
+<body>
+  <header>
+    <div class="logo">A</div>
+    <div>
+      <h1>Q-Pix</h1>
+      <div class="sub">local • offline • yours</div>
+    </div>
+    <select id="model"></select>
+    <div id="status"><span class="dot"></span><span class="labels">ready</span></div>
+  </header>
+
+  <div id="messages">
+    <div class="msg assistant"><div class="bubble">Hi, I'm your local agent — running entirely on this computer, offline. I can operate your desktop and browser like a human.
+
+Try:
+• "Open a browser and go to wikipedia.org, then tell me today's featured article"
+• "Take a screenshot of my screen and describe what you see"
+• "What's in my local-agent folder?"</div></div>
+  </div>
+
+  <footer>
+    <div class="inputrow">
+      <textarea id="input" rows="1" placeholder="Message your agent..."></textarea>
+      <button id="send" disabled>Send</button>
+    </div>
+    <div class="hint">runs locally on this PC · model chosen in the top right</div>
+  </footer>
+
+<script>
+  const msgs = document.getElementById('messages');
+  const input = document.getElementById('input');
+  const send = document.getElementById('send');
+  const status = document.getElementById('status');
+  const modelSel = document.getElementById('model');
+  const labels = status.querySelector('.labels');
+  let busy = false;
+  let creds = null; // {username, password}
+
+  function apiHeaders() {
+    const h = { 'Content-Type': 'application/json' };
+    if (creds) {
+      const token = btoa(creds.username + ':' + creds.password);
+      h['Authorization'] = 'Basic ' + token;
+    }
+    return h;
+  }
+
+  async function ensureCreds() {
+    if (creds) return true;
+    const username = prompt('Q-Pix requires a username. Enter the username shown in the server terminal:');
+    if (!username) return false;
+    const password = prompt('Q-Pix requires a password. Enter the password shown in the server terminal:');
+    if (password === null) return false;
+    creds = { username, password };
+    localStorage.setItem('qpix_user', username);
+    localStorage.setItem('qpix_pass', password);
+    return true;
+  }
+
+  function loadStoredCreds() {
+    const u = localStorage.getItem('qpix_user');
+    const p = localStorage.getItem('qpix_pass');
+    if (u && p) creds = { username: u, password: p };
+  }
+
+  async function loadModels() {
+    loadStoredCreds();
+    try {
+      const r = await fetch('/api/models', { headers: apiHeaders() });
+      if (r.status === 401) {
+        creds = null;
+        localStorage.removeItem('qpix_user');
+        localStorage.removeItem('qpix_pass');
+        const ok = await ensureCreds();
+        if (ok) loadModels();
+        return;
+      }
+      const models = await r.json();
+      modelSel.innerHTML = '';
+      models.forEach(m => {
+        const o = document.createElement('option');
+        o.value = m; o.textContent = m;
+        modelSel.appendChild(o);
+      });
+    } catch (e) { /* ignore */ }
+  }
+  loadModels();
+
+  function scrollDown() { msgs.scrollTop = msgs.scrollHeight; }
+
+  function addBubble(role, text) {
+    const div = document.createElement('div');
+    div.className = 'msg ' + (role === 'user' ? 'user' : 'assistant');
+    const b = document.createElement('div');
+    b.className = 'bubble';
+    b.textContent = text;
+    div.appendChild(b);
+    msgs.appendChild(div);
+    scrollDown();
+    return b;
+  }
+
+  function fmtArgs(name, args) {
+    try {
+      const s = JSON.stringify(args || {});
+      return s === '{}' ? '' : ' ' + s.slice(0, 90);
+    } catch (e) { return ''; }
+  }
+
+  function addTool(name, args) {
+    const d = document.createElement('div');
+    d.className = 'tool';
+    d.innerHTML = '<span class="icon">▸</span><span>' + name + '</span>' +
+                  '<span class="args"></span>';
+    d.querySelector('.args').textContent = fmtArgs(name, args);
+    msgs.appendChild(d);
+    scrollDown();
+    return d;
+  }
+
+  function setStatus(text, busyState) {
+    labels.textContent = text;
+    status.classList.toggle('busy', busyState);
+  }
+
+  input.addEventListener('input', () => {
+    send.disabled = input.value.trim() === '' || busy;
+    input.style.height = 'auto';
+    input.style.height = Math.min(input.scrollHeight, 150) + 'px';
+  });
+
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); go(); }
+  });
+
+  send.addEventListener('click', go);
+
+  async function go() {
+    const text = input.value.trim();
+    if (!text || busy) return;
+    input.value = '';
+    input.style.height = 'auto';
+    send.disabled = true;
+    addBubble('user', text);
+    setStatus('thinking...', true);
+
+    const history = [];
+    document.querySelectorAll('.msg').forEach(m => {
+      const role = m.classList.contains('user') ? 'user' : 'assistant';
+      const t = m.querySelector('.bubble');
+      if (t) history.push({ role, content: t.textContent });
+    });
+    if (history.length && history[0].role !== 'system') {
+      history.unshift({ role: 'system', content: 'You are a helpful local agent.' });
+    }
+
+    busy = true;
+    let answerEl = null;
+    try {
+      const hasCreds = await ensureCreds();
+      if (!hasCreds) {
+        setStatus('ready', false);
+        send.disabled = false;
+        return;
+      }
+      const resp = await fetch('/api/chat', {
+        method: 'POST',
+        headers: apiHeaders(),
+        body: JSON.stringify({ messages: history, model: modelSel.value }),
+      });
+      if (resp.status === 401) {
+        creds = null;
+        localStorage.removeItem('qpix_user');
+        localStorage.removeItem('qpix_pass');
+        setStatus('auth required', false);
+        addBubble('assistant', '⚠ Invalid username or password. Please refresh and enter the credentials from the server terminal.');
+        send.disabled = false;
+        return;
+      }
+      const reader = resp.body.getReader();
+      const decoder = new TextDecoder();
+      let buf = '';
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buf += decoder.decode(value, { stream: true });
+        let idx;
+        while ((idx = buf.indexOf('\n\n')) !== -1) {
+          const raw = buf.slice(0, idx); buf = buf.slice(idx + 2);
+          const line = raw.trim();
+          if (!line.startsWith('data: ')) continue;
+          let ev;
+          try { ev = JSON.parse(line.slice(6)); } catch (e) { continue; }
+          if (ev.type === 'tool') {
+            addTool(ev.name, ev.args);
+            setStatus('using ' + ev.name + '...', true);
+          } else if (ev.type === 'final') {
+            if (!answerEl) answerEl = addBubble('assistant', ev.text);
+            else { answerEl.textContent = ev.text; scrollDown(); }
+            setStatus('ready', false);
+          } else if (ev.type === 'error') {
+            setStatus('error', false);
+            if (!answerEl) answerEl = addBubble('assistant', '⚠ ' + ev.text);
+          }
+        }
+      }
+      if (!answerEl) setStatus('ready', false);
+    } catch (e) {
+      setStatus('connection problem', false);
+      addBubble('assistant', '⚠ Could not reach the agent app: ' + e.message);
+    } finally {
+      busy = false;
+      send.disabled = input.value.trim() === '';
+      input.focus();
+    }
+  }
+</script>
+</body>
+</html>
