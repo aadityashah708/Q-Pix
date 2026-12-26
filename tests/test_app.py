@@ -8,7 +8,8 @@ import sys
 import pytest
 
 # Ensure the project root is on the path so we can import app
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+project_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, project_root)
 
 import app  # noqa: E402
 
