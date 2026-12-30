@@ -77,8 +77,7 @@ def _check_auth():
         logger.warning("Auth failed: missing Authorization header from %s", request.remote_addr)
         return False, _auth_required_response()
     try:
-        import base64 as _b64
-        decoded = _b64.b64decode(auth_header[6:]).decode("utf-8", errors="replace")
+        decoded = base64.b64decode(auth_header[6:]).decode("utf-8", errors="replace")
         if ":" in decoded:
             username, password = decoded.split(":", 1)
         else:

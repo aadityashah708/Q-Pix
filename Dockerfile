@@ -27,9 +27,10 @@ COPY templates/ ./templates/
 COPY scripts/ ./scripts/
 
 # Environment
-ENV QPIX_REQUIRE_AUTH=1
+# Set QPIX_REQUIRE_AUTH=1 and provide QPIX_PASSWORD at runtime via docker run -e or .env file.
+# Never commit real passwords to this file.
+ENV QPIX_REQUIRE_AUTH=0
 ENV QPIX_USERNAME=admin
-ENV QPIX_PASSWORD=changeme
 ENV QPIX_DEVICE_PROFILE=medium
 
 EXPOSE 5000

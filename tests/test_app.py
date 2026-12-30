@@ -36,23 +36,30 @@ def test_models_endpoint_returns_list(client):
     assert isinstance(data, list)
 
 
-def test_chat_requires_auth_when_enabled(client):
+def test_chat_requires_auth_when_enabled():
     """With auth enabled, /api/chat should return 401 without credentials."""
     os.environ["QPIX_REQUIRE_AUTH"] = "1"
     os.environ["QPIX_USERNAME"] = "testuser"
     os.environ["QPIX_PASSWORD"] = "testpass"
-    resp = client.post(
-        "/api/chat",
-        json={"messages": [{"role": "user", "content": "hi"}], "model": "qwen3:4b"},
-    )
+    import importlib
+    import app as app_module
+    importlib.reload(app_module)
+    app_module.app.config["TESTING"] = True
+    with app_module.app.test_client() as client:
+        resp = client.post(
+            "/api/chat",
+            json={"messages": [{"role": "user", "content": "hi"}], "model": "qwen3:4b"},
+        )
     assert resp.status_code == 401
 
 
 def test_trunc_respects_limit():
-    """_trunc should cut long text at the limit."""
+    """_trunc should cut long text at the limit and append a truncation marker."""
     long_text = "x" * 10000
     result = app._trunc(long_text, limit=100)
-    assert len(result) <= 105  # 100 chars + truncation marker
+    assert result.startswith("x" * 100)
+    assert result.endswith("\n...[truncated]")
+    assert len(result) == 100 + 1 + len("...[truncated]")
 
 
 def test_device_profile_low():
