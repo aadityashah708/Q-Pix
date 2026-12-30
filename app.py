@@ -70,8 +70,11 @@ def _auth_required_response():
 
 def _check_auth():
     """Return (ok, response_or_None). Uses HTTP Basic Auth."""
-    if not REQUIRE_AUTH:
+    require_auth = os.environ.get("QPIX_REQUIRE_AUTH", "0") == "1"
+    if not require_auth:
         return True, None
+    username_expected = os.environ.get("QPIX_USERNAME", QPIX_USERNAME)
+    password_expected = os.environ.get("QPIX_PASSWORD", QPIX_PASSWORD)
     auth_header = request.headers.get("Authorization", "")
     if not auth_header.startswith("Basic "):
         logger.warning("Auth failed: missing Authorization header from %s", request.remote_addr)
@@ -87,8 +90,8 @@ def _check_auth():
         logger.warning("Auth failed: malformed Authorization header from %s", request.remote_addr)
         return False, _auth_required_response()
     valid = (
-        username == QPIX_USERNAME
-        and (password == QPIX_PASSWORD or password == _ONE_TIME_PASSWORD)
+        username == username_expected
+        and (password == password_expected or password == _ONE_TIME_PASSWORD)
     )
     if not valid:
         return False, _auth_required_response()
@@ -103,7 +106,12 @@ _scale = {"screen": None, "browser": None}  # (real_w, real_h, img_w)
 def _trunc(text: str | None, limit: int = 6000) -> str:
     """Truncate text to a character limit, appending a marker if cut."""
     text = text or ""
-    return text if len(text) <= limit else text[:limit] + "\n...[truncated]"
+    marker = "\n...[truncated]"
+    if len(text) <= limit:
+        return text
+    if limit <= len(marker):
+        return marker[:limit]
+    return text[: limit - len(marker)] + marker
 
 
 def _ps1(name: str, *args: str, timeout: int = 60) -> str:
